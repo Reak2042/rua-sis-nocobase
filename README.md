@@ -10,9 +10,9 @@ A normalized, production-minded Student Information System built in **NocoBase 2
 
 From the screening brief:
 - **Import all 4 faculty score sheets (`FIS`, `AS`, `FOR`, `ABE`) into a normalized database:** Complete (4 faculties, 12 unique courses, 18 curriculum mappings, 149 students, 641 scores).
-- **Interface to see and search all students by name and major:** `RUA SIS → Students` (filter form with `English Name`, `Faculty / Major`, and `Sex` connected to the students table).
-- **Interface to centrally view scores from each faculty:** `RUA SIS → Scores` (filter form with `Student`, `Course`, and faculty name, displaying associated `Faculty / Major` and `Credit Breakdown` columns).
-- **Supporting reference views:** `RUA SIS → Faculties` and `RUA SIS → Courses` (one main table per page).
+- **Interface to see and search all students by name and major:** `RUA SIS → Students` (filter form with `English Name`, `Faculty / Major`, and `Sex`, plus a `View` mini-transcript drawer showing linked scores).
+- **Interface to centrally view scores from each faculty:** `RUA SIS → Scores` (filter form with `Student`, `Course`, and `Faculty / Major`, widened `Course` column, and data-scoped tabs: `All | ABE | AS | FIS | FOR`).
+- **Executive dashboard & reference views:** `RUA SIS → Overview` (live KPI cards + 2 faculty charts, first menu item), `Faculties`, and `Courses` (one main table per page).
 
 ---
 
@@ -107,12 +107,13 @@ erDiagram
 
 ## 4. UI Pages (`RUA SIS` Menu Group)
 
-| Page | Collection | Features |
-|------|------------|----------|
-| **Students** | `students` | Filter form (`English Name`, `Faculty / Major`, `Sex`), table with `English Name`, `Sex`, `Birthday`, `Faculty / Major`, `Academic Year`, `Notes`, plus `Filter`, `Refresh`, and `Add new` actions. |
-| **Scores** | `scores` | Filter form (`Student`, `Course`, faculty `English Name` via `Student → Faculty / Major`), table with `Student`, `Course`, `Academic Year`, `Score`, associated `Faculty / Major`, and `Credit Breakdown`, plus `Filter` and `Refresh`. |
-| **Faculties** | `faculties` | Reference table: `Code`, `English Name`, `Khmer Name`. |
-| **Courses** | `courses` | Reference table: `Code`, `English Name`, `Khmer Name`, `Credits`, `Credit Breakdown`, `Lecture Hours`, `Lab Hours`. |
+| Order | Page | Collection | Features |
+|-------|------|------------|----------|
+| 1 | **Overview** | Dynamic API + SQL | 4 live KPI cards (dynamic JS block: `4 Faculties`, `12 Courses`, `149 Students`, `641 Scores`) and 2 side-by-side column charts: **Students by Faculty** (Chart Builder) and **Average Score by Faculty** (Chart SQL mode joining `scores`, `students`, and `faculties`). |
+| 2 | **Students** | `students` | Filter form (`English Name`, `Faculty / Major`, `Sex`), table with `Academic Year` formatted as `2025` (no thousands separator), `Filter`, `Refresh`, `Add new`, and a **`View` mini-transcript drawer** showing student details plus their linked `Scores` table (`Course`, `Credit Breakdown`, `Academic Year`, `Score`). |
+| 3 | **Scores** | `scores` | Filter form (`Student`, `Course`, and relabeled `Faculty / Major` filter), widened `Course` column (350px), no empty `Actions` column, `Academic Year` formatted as `2025`, and 5 data-scoped **faculty tabs**: `All` (641), `ABE` (150), `AS` (268), `FIS` (148), `FOR` (75). |
+| 4 | **Faculties** | `faculties` | Reference table: `Code`, `English Name`, `Khmer Name`. |
+| 5 | **Courses** | `courses` | Reference table: `Code`, `English Name`, `Khmer Name`, `Credits`, `Credit Breakdown`, `Lecture Hours`, `Lab Hours`. |
 
 ---
 
