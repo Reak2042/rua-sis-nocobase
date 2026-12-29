@@ -107,13 +107,17 @@ erDiagram
 
 ## 4. UI Pages (`RUA SIS` Menu Group)
 
-| Order | Page | Collection | Features |
-|-------|------|------------|----------|
-| 1 | **Overview** | Dynamic API + SQL | 4 live KPI cards (dynamic JS block: `4 Faculties`, `12 Courses`, `149 Students`, `641 Scores`) and 2 side-by-side column charts: **Students by Faculty** (Chart Builder) and **Average Score by Faculty** (Chart SQL mode joining `scores`, `students`, and `faculties`). |
-| 2 | **Students** | `students` | Filter form (`English Name`, `Faculty / Major`, `Sex`), table with `Academic Year` formatted as `2025` (no thousands separator), `Filter`, `Refresh`, `Add new`, and a **`View` mini-transcript drawer** showing student details plus their linked `Scores` table (`Course`, `Credit Breakdown`, `Academic Year`, `Score`). |
-| 3 | **Scores** | `scores` | Filter form (`Student`, `Course`, and relabeled `Faculty / Major` filter), widened `Course` column (350px), no empty `Actions` column, `Academic Year` formatted as `2025`, and 5 data-scoped **faculty tabs**: `All` (641), `ABE` (150), `AS` (268), `FIS` (148), `FOR` (75). |
-| 4 | **Faculties** | `faculties` | Reference table: `Code`, `English Name`, `Khmer Name`. |
-| 5 | **Courses** | `courses` | Reference table: `Code`, `English Name`, `Khmer Name`, `Credits`, `Credit Breakdown`, `Lecture Hours`, `Lab Hours`. |
+Each page uses a built-in Ant Design sidebar icon (`dashboard`, `team`, `trophy`, `bank`, `book`) so the collapsed sidebar stays unambiguous, with a consistent faculty color palette (`ABE` blue `#1677ff`, `AS` purple `#722ed1`, `FIS` green `#52c41a`, `FOR` orange `#fa8c16`).
+
+| Order | Page | Icon | Collection | Features |
+|-------|------|------|------------|----------|
+| 1 | **Overview** | `dashboard` | Dynamic API + SQL | 4 live KPI cards (dynamic JS block: `4 Faculties`, `12 Courses`, `149 Students`, `641 Scores`) and 2 color-coded side-by-side column charts ordered consistently (`ABE`, `AS`, `FIS`, `FOR`): **Students by Faculty** (Chart Builder) and **Average Score by Faculty** (Chart SQL mode joining `scores`, `students`, and `faculties`). |
+| 2 | **Students** | `team` | `students` | Filter form (`English Name`, `Faculty / Major`, `Sex`), clean `Sex` badges, widened `Faculty / Major` column, `Academic Year` formatted as `2025` (no thousands separator), `Filter`, `Refresh`, `Add new`, and a **`View` mini-transcript drawer** showing student details plus their linked `Scores` table (`Course`, `Credit Breakdown`, `Academic Year`, `Score`). |
+| 3 | **Scores** | `trophy` | `scores` | Filter form on `All` (`Student`, `Course`, and relabeled `Faculty / Major` filter), widened `Course` column (350px), no empty `Actions` column, `Academic Year` formatted as `2025`, and 5 data-scoped **faculty tabs**: `All` (641), `ABE` (150), `AS` (268), `FIS` (148), `FOR` (75). |
+| 4 | **Faculties** | `bank` | `faculties` | Color-coded `Code` tag column (`ABE`, `AS`, `FIS`, `FOR`), widened `English Name` and `Khmer Name`, no empty `Actions` column. |
+| 5 | **Courses** | `book` | `courses` | Reference table: `Code`, `English Name` (widened), `Khmer Name`, `Credits`, `Credit Breakdown`, `Lecture Hours`, `Lab Hours`, no empty `Actions` column. |
+
+> **NocoBase 2.2 notes:** On `Scores`, the Filter Form `Course` dropdown's data-scope cascader only exposes direct `courses` fields (not `faculty_courses`), so per-tab `Course` dropdown filtering wasn't added to avoid fragile workarounds. On `Students`, association columns display as plain text without native per-value tag colors, so color-coded `Code` badges are applied on `Faculties` and in the `Overview` charts.
 
 ---
 
