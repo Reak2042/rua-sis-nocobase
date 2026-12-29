@@ -1,26 +1,142 @@
-# Why nocobase? (and not mainstream framework to develop?)
-Resource: https://docs.google.com/document/d/1Y_GbBvncZjb7DKvSFJWAAPA1GWGUtBIHsS_KLCN8VmA 
+# RUA Student Information System (SIS) — NocoBase Screening Submission
 
-While it’s not suitable for many other use cases (technology not too mature yet), it is excellent for building internal tools that have many tables joined together with RBAC. It handled auth, rest API, RBAC, Views, File Storage, and connected it all together. This reduces operational overhead and greatly improves development speed. And when you need to build a custom component, you can easily extend with javascript both frontend and backend.
-But unlike other frameworks, it doesn’t have built-in migration to split into dev or staging environments. It was designed to be edited directly on prod. But it should be no problem (and a blessing in disguise) for a small dev team.
+A normalized, production-minded Student Information System built in **NocoBase 2.2** with **PostgreSQL 18** for the RUA Junior Developer screening round.
 
-# how to setup local environment
-don't worry if this looks too intimidating. This is devops and not part of your job. For now, just follow the instruction.
+> Database dump submitted as [`result.sql`](./result.sql) (PostgreSQL custom format `pg_dump -Fc`, ready to restore with `pg_restore`).
 
-First make sure you have docker desktop up and running on your laptop.
-go to https://github.com/Bunnarin/nocobase-template and click **Use this template** to get your own repo. Then clone it to your laptop, cd into it, and run this
+---
+
+## 1. Requirements Coverage
+
+From the screening brief:
+- **Import all 4 faculty score sheets (`FIS`, `AS`, `FOR`, `ABE`) into a normalized database:** Complete (4 faculties, 12 unique courses, 18 curriculum mappings, 149 students, 641 scores).
+- **Interface to see and search all students by name and major:** `RUA SIS → Students` (filter form with `English Name`, `Faculty / Major`, and `Sex` connected to the students table).
+- **Interface to centrally view scores from each faculty:** `RUA SIS → Scores` (filter form with `Student`, `Course`, and faculty name, displaying associated `Faculty / Major` and `Credit Breakdown` columns).
+- **Supporting reference views:** `RUA SIS → Faculties` and `RUA SIS → Courses` (one main table per page).
+
+---
+
+## 2. Normalized Database Schema (3NF)
+
+All collections were created through NocoBase's Collection Manager API so application metadata stays in sync with PostgreSQL.
+
+```mermaid
+erDiagram
+    faculties ||--o{ students : "hasMany (RESTRICT)"
+    faculties ||--o{ faculty_courses : "hasMany (RESTRICT)"
+    courses ||--o{ faculty_courses : "hasMany (RESTRICT)"
+    courses ||--o{ scores : "hasMany (RESTRICT)"
+    students ||--o{ scores : "hasMany (RESTRICT)"
+
+    faculties {
+        bigint id PK
+        string code UK
+        string englishName UK
+        string khmerName
+    }
+
+    students {
+        bigint id PK
+        string englishName
+        string sex "CHECK IN ('M','F')"
+        date birthday
+        bigint facultyId FK "ON DELETE RESTRICT"
+        integer academicYear "e.g. 2025 for 2025-2026"
+        text notes
+    }
+
+    courses {
+        bigint id PK
+        string code UK
+        string englishName UK
+        string khmerName
+        integer credits
+        string creditBreakdown
+        integer lectureHours
+        integer labHours
+    }
+
+    faculty_courses {
+        bigint id PK
+        bigint facultyId FK "ON DELETE RESTRICT"
+        bigint courseId FK "ON DELETE RESTRICT"
+        integer academicYear
+    }
+
+    scores {
+        bigint id PK
+        bigint studentId FK "ON DELETE RESTRICT"
+        bigint courseId FK "ON DELETE RESTRICT"
+        integer academicYear
+        double value "CHECK 0..100"
+    }
+```
+
+### Key Design Decisions
+- **No hardcoded subject columns:** Scores are modeled as a **junction table** (`scores`) linking `students` and `courses`, so adding/updating subjects never requires schema changes.
+- **Shared courses stored once:** *Information Technology and Communication* (`ITC`, `2 (1-1)`) and *Agriculture and Food Systems* (`AFS`, `2 (2-0)`) appear across all 4 faculties and exist as single canonical records in `courses`.
+- **Academic year stored as integer:** Following the RUA NocoBase guide, academic year `2025-2026` is stored as integer `2025` for efficient querying.
+- **Referential safety:** Every foreign key (`facultyId`, `studentId`, `courseId`) uses `ON DELETE RESTRICT` to prevent accidental cascading data loss.
+- **Database-level integrity constraints:**
+  - `student_multiple_unique`: `UNIQUE NULLS NOT DISTINCT ("englishName", birthday)` — prevents duplicate students while still allowing different students to share the same name.
+  - `score_student_course_year_unique`: `UNIQUE ("studentId", "courseId", "academicYear")`
+  - `score_value_range_check`: `CHECK (value >= 0 AND value <= 100)`
+  - `faculty_course_year_unique`: `UNIQUE ("facultyId", "courseId", "academicYear")`
+  - `student_sex_check`: `CHECK (sex IN ('M', 'F'))`
+
+---
+
+## 3. Data Import & Audit Summary
+
+| Code | Faculty | Students | Courses | Scores | Avg Score |
+|------|---------|----------|---------|--------|-----------|
+| `ABE` | Faculty of Agricultural Biosystem Engineering | 30 | 5 | 150 | 79.37 |
+| `AS` | Faculty of Animal Science | 67 | 4 | 268 | 69.96 |
+| `FIS` | Faculty of Fishery and Aquaculture | 37 | 4 | 148 | 66.82 |
+| `FOR` | Faculty of Forestry and Climate Change | 15 | 5 | 75 | 74.48 |
+| **Total** | **4 Faculties** | **149** | **12 unique** | **641** | — |
+
+### Data Quality Notes (Source Spreadsheet)
+1. **Broken formulas in `FOR` sheet:** All 15 student name cells in the source Excel workbook contained broken external links (`=_xlfn.CONCAT([1]FakeNameGenerator.com_e1cysg7g2!#REF!," ",...)`), evaluating to `#ERROR!`. Rather than fabricating names or dropping records, they were imported with explicit placeholders (`FOR Student 01 (Source #ERROR!)` … `FOR Student 15 (Source #ERROR!)`) and documented in each row's `notes` column.
+2. **Floating-point precision:** Raw Excel values such as `67.4499999999999` were rounded cleanly to 2 decimal places (`67.45`).
+3. **Zero scores:** Preserved faithfully as `0` (commonly representing absent/ungraded entries in source sheets).
+4. **Source spelling retained:** `Forage and Pasteur` in the `AS` sheet was kept as written in the source sheet.
+5. **Trailing empty columns in `AS`:** Ignored cleanly during import.
+
+---
+
+## 4. UI Pages (`RUA SIS` Menu Group)
+
+| Page | Collection | Features |
+|------|------------|----------|
+| **Students** | `students` | Filter form (`English Name`, `Faculty / Major`, `Sex`), table with `English Name`, `Sex`, `Birthday`, `Faculty / Major`, `Academic Year`, `Notes`, plus `Filter`, `Refresh`, and `Add new` actions. |
+| **Scores** | `scores` | Filter form (`Student`, `Course`, faculty `English Name` via `Student → Faculty / Major`), table with `Student`, `Course`, `Academic Year`, `Score`, associated `Faculty / Major`, and `Credit Breakdown`, plus `Filter` and `Refresh`. |
+| **Faculties** | `faculties` | Reference table: `Code`, `English Name`, `Khmer Name`. |
+| **Courses** | `courses` | Reference table: `Code`, `English Name`, `Khmer Name`, `Credits`, `Credit Breakdown`, `Lecture Hours`, `Lab Hours`. |
+
+---
+
+## 5. How to Run Locally & Restore `result.sql`
+
 ```bash
+cp .env.example .env
+# Edit .env with your DB_PASSWORD and APP_KEY
 docker compose up -d
 ```
-It takes a while for the first time, and after it's done, you can access localhost:13000.
-default username: nocobase
-default password: admin123
 
-and you can start/stop the container stack in docker desktop
+To restore the submitted database dump:
 
-# for developer: how to export configuration as SQL dump
-To submit your result, you need to dump your database. 
+```bash
+docker cp result.sql postgres:/tmp/result.sql
+docker exec postgres pg_restore -U postgres -d erp --clean --if-exists /tmp/result.sql
+docker exec postgres rm -f /tmp/result.sql
+docker compose restart nocobase
+```
+
+Then open `http://localhost:13000` (default credentials: `nocobase` / `admin123`).
+
+### How `result.sql` Was Exported
+
 ```bash
 docker exec postgres pg_dump -Fc -U postgres -d erp > result.sql
 ```
-and then make sure to push it to github so I can access it.
